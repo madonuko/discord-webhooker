@@ -39,7 +39,7 @@ proc github_terra(request: Request) {.gcsafe.} =
     if body.len > 1000:
       body = body[0 .. 1000] & "…*[comment body truncated]*"
     let json = %*
-      { "content": "$1\n-# $2 | [#$3](<$4>): $5" % [body, payload["comment"]["user"]["login"].getStr, $payload["issue"]["number"].getInt, payload["comment"]["html_url"].getStr, payload["issue"]["title"].getStr], "flags": 4 }
+      { "content": "$1\n-# $2 | $6[#$3](<$4>): $5" % [body, payload["comment"]["user"]["login"].getStr, $payload["issue"]["number"].getInt, payload["comment"]["html_url"].getStr, payload["issue"]["title"].getStr, payload["repository"]["full_name"].getStr], "flags": 4 }
     echo (c.post(DISCORD_WEBHOOK_URL, $json)).status
     request.respond(204, headers, "")
     return
@@ -48,7 +48,7 @@ proc github_terra(request: Request) {.gcsafe.} =
     if body.len > 1800:
       body = body[0 .. 1800] & "…*[comment body truncated]*"
     let json = %*
-      { "content": "## :new: [#$1](<$2>): $3\n-# by $4\n>>> $5" % [$payload["issue"]["number"].getInt, payload["issue"]["html_url"].getStr, payload["issue"]["title"].getStr, payload["issue"]["user"]["login"].getStr, body], "flags": 4 }
+      { "content": "## :new: $6[#$1](<$2>): $3\n-# by $4\n>>> $5" % [$payload["issue"]["number"].getInt, payload["issue"]["html_url"].getStr, payload["issue"]["title"].getStr, payload["issue"]["user"]["login"].getStr, body, payload["repository"]["full_name"].getStr], "flags": 4 }
     echo (c.post(DISCORD_WEBHOOK_URL, $json)).status
     request.respond(204, headers, "")
     return
