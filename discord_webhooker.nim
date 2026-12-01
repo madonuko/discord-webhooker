@@ -45,10 +45,22 @@ proc github_terra(request: Request) {.gcsafe.} =
     return
   if request.headers["X-Github-Event"] == "issues" and payload["action"].getStr == "opened":
     var body = payload["issue"]["body"].getStr.strip
-    if body.len > 1800:
-      body = body[0 .. 1800] & "…*[comment body truncated]*"
-    let json = %*
-      { "content": "## :new: $6[#$1](<$2>): $3\n-# by $4\n>>> $5" % [$payload["issue"]["number"].getInt, payload["issue"]["html_url"].getStr, payload["issue"]["title"].getStr, payload["issue"]["user"]["login"].getStr, body, payload["repository"]["full_name"].getStr], "flags": 4 }
+    let prefix = "## :new: $6[#$1](<$2>): $3\n-# by $4\n>>> " % [
+      $payload["issue"]["number"].getInt,
+      payload["issue"]["html_url"].getStr,
+      payload["issue"]["title"].getStr,
+      payload["issue"]["user"]["login"].getStr,
+      payload["repository"]["full_name"].getStr
+    ]
+    const suffix = "…*[body truncated]*"
+    const LIMIT = 2000
+
+    var body = payload["issue"]["body"].getStr.strip
+    let budget = LIMIT - prefix.len - suffix.len
+    if body.len > budget:
+      body = body[0 ..< budget] & suffix
+
+    let json = %*{ "content": prefix & body, "flags": 4 }
     echo (c.post(DISCORD_WEBHOOK_URL, $json)).status
     request.respond(204, headers, "")
     return
