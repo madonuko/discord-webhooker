@@ -57,6 +57,44 @@ proc github_terra(request: Request) {.gcsafe.} =
   return
 
 
+
+proc github_terra_pr(request: Request) {.gcsafe.} =
+  var headers: httpheaders.HttpHeaders
+  headers["Content-Type"] = "text/plain"
+  let payload = request.body.parseJson
+  echo request.headers["X-Github-Event"]
+  echo payload
+  if request.headers["X-Github-Event"] != "pull_request" or payload["action"].getStr != "opened":
+    echo "ignoring above request"
+    request.respond(204, headers, "")
+    return
+  let pr = payload["pull_request"]
+  if pr["user"]["type"].getStr == "Bot" or pr["user"]["login"].getStr == "raboneko":
+    request.respond(204, headers, "")
+    return
+  var body = pr{"body"}.getStr("").strip
+  if body.len > 1800:
+    body = body[0 .. 1800] & "…*[description truncated]*"
+  # fetch changed files from the API
+  var files = ""
+  let c = newHttpClient(userAgent = "discord-webhooker")
+  try:
+    let filesJson = c.getContent(pr["url"].getStr & "/files").parseJson
+    let names = filesJson.elems.map(f => f["filename"].getStr)
+    if names.len > 5:
+      files = "-# " & $names.len & " files changed"
+    else:
+      files = "-# " & names.join(", ")
+  except CatchableError as e:
+    files = "-# (files: " & e.msg & ")"
+  let json = %*
+    { "content": "## :new: PR $6[#$1](<$2>): $3\n-# by $4\n>>> $5\n$7" % [$pr["number"].getInt, pr["html_url"].getStr, pr["title"].getStr, pr["user"]["login"].getStr, body, payload["repository"]["full_name"].getStr, files], "flags": 4 }
+  let c2 = newHttpClient()
+  c2.headers = newHttpHeaders({ "Content-Type": "application/json" })
+  echo (c2.post(DISCORD_WEBHOOK_URL, $json)).status
+  request.respond(204, headers, "")
+  return
+
 var router: Router
 router.post("/github-terra", github_terra)
 
