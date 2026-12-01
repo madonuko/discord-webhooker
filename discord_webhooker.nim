@@ -40,11 +40,10 @@ proc github_terra(request: Request) {.gcsafe.} =
       body = body[0 .. 1000] & "…*[comment body truncated]*"
     let json = %*
       { "content": "$1\n-# $2 | $6[#$3](<$4>): $5" % [body, payload["comment"]["user"]["login"].getStr, $payload["issue"]["number"].getInt, payload["comment"]["html_url"].getStr, payload["issue"]["title"].getStr, payload["repository"]["full_name"].getStr], "flags": 4 }
-    echo (c.post(DISCORD_WEBHOOK_URL, $json)).status
+    echo c.post(DISCORD_WEBHOOK_URL, $json).body
     request.respond(204, headers, "")
     return
   if request.headers["X-Github-Event"] == "issues" and payload["action"].getStr == "opened":
-    var body = payload["issue"]["body"].getStr.strip
     let prefix = "## :new: $6[#$1](<$2>): $3\n-# by $4\n>>> " % [
       $payload["issue"]["number"].getInt,
       payload["issue"]["html_url"].getStr,
@@ -61,7 +60,7 @@ proc github_terra(request: Request) {.gcsafe.} =
       body = body[0 ..< budget] & suffix
 
     let json = %*{ "content": prefix & body, "flags": 4 }
-    echo (c.post(DISCORD_WEBHOOK_URL, $json)).status
+    echo c.post(DISCORD_WEBHOOK_URL, $json).body
     request.respond(204, headers, "")
     return
   echo "ignoring above request"
@@ -103,7 +102,7 @@ proc github_terra_pr(request: Request) {.gcsafe.} =
     { "content": "## :new: PR $6[#$1](<$2>): $3\n-# by $4\n>>> $5\n$7" % [$pr["number"].getInt, pr["html_url"].getStr, pr["title"].getStr, pr["user"]["login"].getStr, body, payload["repository"]["full_name"].getStr, files], "flags": 4 }
   let c2 = newHttpClient()
   c2.headers = newHttpHeaders({ "Content-Type": "application/json" })
-  echo (c2.post(DISCORD_WEBHOOK_URL, $json)).status
+  echo c2.post(DISCORD_WEBHOOK_URL, $json).body
   request.respond(204, headers, "")
   return
 
