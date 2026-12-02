@@ -30,8 +30,6 @@ proc github_terra_pr(request: Request) {.gcsafe.} =
   echo request.headers["X-Github-Event"]
   echo payload
   if request.headers["X-Github-Event"] != "pull_request" or payload["action"].getStr != "opened":
-    echo "ignoring above request"
-    request.respond(204, headers, "")
     return
   let pr = payload["pull_request"]
   if pr["user"]["type"].getStr == "Bot" or pr["user"]["login"].getStr == "raboneko":
@@ -53,7 +51,15 @@ proc github_terra_pr(request: Request) {.gcsafe.} =
   except CatchableError as e:
     files = "-# (files: " & e.msg & ")"
   let json = %*
-    { "content": "## :new: PR $6[#$1](<$2>): $3\n-# by $4\n>>> $5\n$7" % [$pr["number"].getInt, pr["html_url"].getStr, pr["title"].getStr, pr["user"]["login"].getStr, body, payload["repository"]["full_name"].getStr, files], "flags": 4 }
+    { "content": "## :new: PR $6[#$1](<$2>): $3\n-# by $4\n>>> $5\n$7" % [
+      $pr["number"].getInt,
+      pr["html_url"].getStr,
+      pr["title"].getStr,
+      pr["user"]["login"].getStr,
+      body,
+      payload["repository"]["full_name"].getStr,
+      files
+    ], "flags": 4 }
   let c2 = newHttpClient()
   c2.headers = newHttpHeaders({ "Content-Type": "application/json" })
   send_request c2, json
@@ -88,7 +94,7 @@ proc github_terra(request: Request) {.gcsafe.} =
     request.respond(204, headers, "")
     return
   if request.headers["X-Github-Event"] == "issues" and payload["action"].getStr == "opened":
-    let prefix = "## :new: $6[#$1](<$2>): $3\n-# by $4\n>>> " % [
+    let prefix = "## :new: $5[#$1](<$2>): $3\n-# by $4\n>>> " % [
       $payload["issue"]["number"].getInt,
       payload["issue"]["html_url"].getStr,
       payload["issue"]["title"].getStr,
